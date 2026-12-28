@@ -9,7 +9,7 @@
  * the battery's charge level, its capacity and battery power.
  */
 
-const CARD_VERSION = "1.4.2";
+const CARD_VERSION = "1.4.3";
 
 const DEFAULTS = {
   title: "Home energy",
@@ -599,11 +599,11 @@ class No11EnergyCard extends HTMLElement {
     }
     if (c.cost_today || c.grid_import_today || c.grid_export_today) {
       const earned = m.cost != null && m.cost <= -0.5;
-      t.push(tile(c.cost_today || c.grid_import_today, "mdi:cash", earned ? "bat" : "grid", "Cost today", m.cost == null ? "–" : earned ? `${fmtP(-m.cost)} earned` : fmtP(m.cost),
+      t.push(tile(c.cost_today || c.grid_import_today, "mdi:cash", earned ? "bat" : "grid", "Net Cost Today", m.cost == null ? "–" : earned ? `${fmtP(-m.cost)} earned` : fmtP(m.cost),
         m.expValue != null && m.expValue >= 0.5 ? `${fmtP(m.expValue)} from export` : "", [
         m.today.imp != null ? `${fmtWh(m.today.imp)} imported` : "",
-        m.today.exp != null ? `${fmtWh(m.today.exp)} exported` : "",
-        m.cost != null && (m.expValue != null || m.today.exp != null || earned) ? "Net of export" : ""]));
+        m.today.exp != null ? `${fmtWh(m.today.exp)} exported` : ""
+      ]));
     }
     this._html(".tiles", t.join(""));
 
