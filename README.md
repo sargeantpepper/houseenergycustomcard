@@ -50,7 +50,7 @@ Other hardware works too: pick your own sensors in the editor.
 ### Manual
 
 1. Copy `no11-energy-card.js` to `/config/www/`
-2. Add a dashboard resource: `/local/no11-energy-card.js?v=1.4.1`, type **JavaScript module**
+2. Add a dashboard resource: `/local/no11-energy-card.js?v=1.4.2`, type **JavaScript module**
 3. Hard-refresh the browser. Change `?v=` each time you update the file
 
 ## Set up

@@ -9,7 +9,7 @@
  * the battery's charge level, its capacity and battery power.
  */
 
-const CARD_VERSION = "1.4.1";
+const CARD_VERSION = "1.4.2";
 
 const DEFAULTS = {
   title: "Home energy",
@@ -394,7 +394,7 @@ const STYLE = `
   .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:8px; margin-top:8px; }
   .tile { display:flex; flex-direction:column; justify-content:flex-start; padding:10px 12px; border-radius:12px; background:color-mix(in srgb, var(--n-fg) 6%, transparent); min-width:0; }
   .tn { display:flex; align-items:center; gap:5px; font-size:12px; color:var(--n-mut); --mdc-icon-size:15px; } .tn ha-icon { color:var(--c); }
-  .tv { font-size:20px; font-weight:700; line-height:27px; color:var(--n-fg); font-variant-numeric:tabular-nums; } .tc { font-size:13px; font-weight:600; line-height:18px; color:var(--n-fg); } .td { font-size:12px; line-height:16px; color:var(--n-mut); }
+  .tv { font-size:20px; font-weight:700; line-height:27px; color:var(--n-fg); font-variant-numeric:tabular-nums; } .tv:has(.tvs) { display:flex; flex-wrap:wrap; align-items:baseline; column-gap:5px; } .tvs { display:inline-block; white-space:nowrap; font-size:13px; line-height:18px; font-weight:400; color:var(--n-mut); } .tc { font-size:13px; font-weight:600; line-height:18px; color:var(--n-fg); } .td { font-size:12px; line-height:16px; color:var(--n-mut); }
   .loads { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
   .load { display:flex; align-items:center; gap:6px; padding:6px 11px; border-radius:16px; font-size:13px; color:var(--n-mut); background:color-mix(in srgb, var(--n-fg) 6%, transparent); --mdc-icon-size:16px; }
   .load b { color:var(--n-fg); } .load.act ha-icon { color:var(--n-sun); }
@@ -586,15 +586,14 @@ class No11EnergyCard extends HTMLElement {
 
     // two tiles: the battery in detail, and today's cost
     const tile = (e, ic, col, n, v, hi, lines) => `<button class="tile" data-e="${esc(e || "")}" style="--c:var(--n-${col})"><div class="tn"><ha-icon icon="${ic}"></ha-icon>${n}</div>
-      <div class="tv">${esc(v)}</div>${hi ? `<div class="tc">${esc(hi)}</div>` : ""}${lines.filter(Boolean).map((l) => `<div class="td">${esc(l)}</div>`).join("")}</button>`;
+      <div class="tv">${Array.isArray(v) ? `${esc(v[0])}${v[1] ? `<span class="tvs">${esc(v[1])}</span>` : ""}` : esc(v)}</div>${hi ? `<div class="tc">${esc(hi)}</div>` : ""}${lines.filter(Boolean).map((l) => `<div class="td">${esc(l)}</div>`).join("")}</button>`;
     const t = [];
     if (c.battery_level || c.battery_power) {
       const reserve = clamp(Number(c.min_soc), 0, 100), cap = Number(c.battery_capacity) * 1000;
       const spare = m.soc != null && cap > 0 ? Math.max(0, ((m.soc - reserve) / 100) * cap) : null;
       // the level, what it is doing and the time left are already in the headline and on the picture
-      t.push(tile(c.battery_level || c.battery_power, "mdi:home-battery", "bat", "Battery stored", gone("battery_level") ? "Not reporting" : m.stored != null ? fmtWh(m.stored) : "–",
+      t.push(tile(c.battery_level || c.battery_power, "mdi:home-battery", "bat", "Battery stored", gone("battery_level") ? "Not reporting" : [m.stored != null ? fmtWh(m.stored) : "–", m.stored != null && cap > 0 ? `of ${fmtWh(cap)}` : ""],
         "", [
-        cap > 0 ? `of ${fmtWh(cap)}` : "",
         spare != null ? `${fmtWh(spare)} usable above the ${reserve}% reserve` : "",
         m.temp != null ? `${m.temp.toFixed(1)} °C` : ""]));
     }
