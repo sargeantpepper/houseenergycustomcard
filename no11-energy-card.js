@@ -9,10 +9,13 @@
  * the battery's charge level, its capacity and battery power.
  */
 
-const CARD_VERSION = "1.4.3";
+const CARD_VERSION = "1.5.0";
 
 const DEFAULTS = {
   title: "Home energy",
+  show_plan: true, // "Plan" pill in the heading that opens the Predbat plan in a pop-up
+  plan_entity: "predbat.plan_html", // the pill shows only while this exists
+  plan_card: { type: "custom:predbat-plan-card" }, // card shown in the pop-up
   solar_power: "sensor.foxess_modbus_pv_power",
   grid_power: "sensor.glow_smart_meter_34865d13c250_smart_meter_electricity_power",
   battery_power: "sensor.battery_net_power",
@@ -333,7 +336,10 @@ const STYLE = `
   .head { display:flex; align-items:center; gap:14px; margin-bottom:12px; }
   .badge { width:48px; height:48px; border-radius:14px; flex:none; display:flex; align-items:center; justify-content:center; --mdc-icon-size:26px;
     background:color-mix(in srgb, var(--tone) 20%, transparent); color:color-mix(in srgb, var(--tone) 65%, var(--n-fg)); }
-  .ht { flex:1; min-width:0; } .title { font-size:.85em; color:var(--n-mut); line-height:1.3; }
+  .ht { flex:1; min-width:0; }
+  .pill { flex:none; align-self:flex-start; display:flex; align-items:center; gap:6px; padding:7px 13px; border-radius:99px; font-size:13px; font-weight:600; color:var(--n-fg);
+    background:color-mix(in srgb, var(--n-fg) 9%, transparent); --mdc-icon-size:17px; } .pill ha-icon { color:var(--n-sun); }
+  .pill:hover { background:color-mix(in srgb, var(--n-fg) 15%, transparent); } .title { font-size:.85em; color:var(--n-mut); line-height:1.3; }
   .hl { font-size:1.2em; font-weight:700; line-height:1.25; color:var(--n-fg); } .sub { color:var(--n-mut); line-height:1.35; }
 
   .stage { position:relative; border-radius:14px; overflow:hidden; }
@@ -450,6 +456,56 @@ class No11EnergyCard extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     this._update();
+    if (this._planCard) this._planCard.hass = hass;
+  }
+
+  // The Predbat plan in a pop-up over the dashboard. It lives on <body>, outside any
+  // dashboard layout, so nothing can clip it. Without the plan card, HA's own dialog opens.
+  async _openPlan() {
+    const c = this._config, cfg = c.plan_card && c.plan_card.type ? c.plan_card : DEFAULTS.plan_card;
+    const tag = String(cfg.type).replace(/^custom:/, "");
+    if (!customElements.get(tag)) {
+      if (c.plan_entity) this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: c.plan_entity } }));
+      return;
+    }
+    if (this._pop) return;
+    const pop = (this._pop = document.createElement("div"));
+    const root = pop.attachShadow({ mode: "open" });
+    root.innerHTML = `<style>
+      .bg { position:fixed; inset:0; z-index:999; background:rgba(0,0,0,.55); display:flex; align-items:flex-start; justify-content:center; padding:5vh 12px; box-sizing:border-box; overflow:auto; animation:in .18s ease-out; }
+      .panel { position:relative; width:100%; max-width:960px; border-radius:16px; background:var(--ha-card-background, var(--card-background-color, #1c1c1c)); box-shadow:0 18px 60px rgba(0,0,0,.5); }
+      .top { display:flex; align-items:center; justify-content:space-between; padding:12px 12px 0 18px; color:var(--primary-text-color, #fff); font:600 16px/1.3 var(--paper-font-body1_-_font-family, system-ui, sans-serif); }
+      button { all:unset; cursor:pointer; width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:var(--primary-text-color, #fff); --mdc-icon-size:22px; font-size:22px; }
+      button:hover { background:color-mix(in srgb, var(--primary-text-color, #fff) 10%, transparent); } button:focus-visible { outline:2px solid var(--primary-color, #03a9f4); }
+      .body { padding:4px 4px 6px; } .body > * { display:block; }
+      @keyframes in { from { opacity:0; } }
+      @media (max-width:600px) { .bg { padding:0; } .panel { border-radius:0; min-height:100%; } }
+    </style><div class="bg"><div class="panel" role="dialog" aria-modal="true" aria-label="Predbat plan">
+      <div class="top"><span>Predbat plan</span><button aria-label="Close"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z"/></svg></button></div><div class="body"></div></div></div>`;
+    root.querySelector(".bg").addEventListener("click", (e) => { if (e.target === e.currentTarget) this._closePlan(); });
+    root.querySelector("button").addEventListener("click", () => this._closePlan());
+    this._esc = (e) => { if (e.key === "Escape") this._closePlan(); };
+    window.addEventListener("keydown", this._esc);
+    document.body.appendChild(pop);
+    let card;
+    try {
+      card = window.loadCardHelpers ? await (await window.loadCardHelpers()).createCardElement(cfg) : null;
+    } catch (e) {
+      card = null;
+    }
+    if (!card) { card = document.createElement(tag); card.setConfig(cfg); }
+    if (this._pop !== pop) return; // closed while loading
+    card.hass = this._hass;
+    this._planCard = card;
+    root.querySelector(".body").appendChild(card);
+    root.querySelector("button").focus();
+  }
+
+  _closePlan() {
+    if (!this._pop) return;
+    window.removeEventListener("keydown", this._esc);
+    this._pop.remove();
+    this._pop = this._planCard = null;
   }
 
   connectedCallback() {
@@ -466,6 +522,7 @@ class No11EnergyCard extends HTMLElement {
   }
 
   disconnectedCallback() {
+    this._closePlan();
     this._ro.disconnect();
     this._io.disconnect();
     this._mq.removeEventListener("change", this._mqf);
@@ -492,7 +549,8 @@ class No11EnergyCard extends HTMLElement {
     const c = this._config, v = VIEWS[key];
     const at = ([x, y]) => `style="left:${(((x - v[0]) / v[2]) * 100).toFixed(2)}%;top:${(((y - v[1]) / v[3]) * 100).toFixed(2)}%"`;
     this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card>
-      <div class="head"><div class="badge"><ha-icon></ha-icon></div><div class="ht"><div class="title"></div><div class="hl"></div><div class="sub"></div></div></div>
+      <div class="head"><div class="badge"><ha-icon></ha-icon></div><div class="ht"><div class="title"></div><div class="hl"></div><div class="sub"></div></div>
+        <button class="pill" data-act="plan" hidden><ha-icon icon="mdi:calendar-clock"></ha-icon>Plan</button></div>
       <div class="stage">${scene(v)}
         <button class="lb l-solar" ${at(LABELS_AT.solar)}></button><button class="lb l-home" ${at(LABELS_AT.home)}></button>
         <button class="lb l-bat" ${at(LABELS_AT.bat)}></button><button class="lb l-grid" ${at(LABELS_AT.grid)}></button></div>
@@ -508,6 +566,7 @@ class No11EnergyCard extends HTMLElement {
     ].filter(Boolean).join(";");
     card.addEventListener("click", (ev) => {
       const b = ev.target.closest("button");
+      if (b && b.dataset.act === "plan") return this._openPlan();
       if (b && b.dataset.e) this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: b.dataset.e } }));
     });
   }
@@ -526,6 +585,7 @@ class No11EnergyCard extends HTMLElement {
     q(".title").textContent = c.title || "";
     q(".hl").textContent = m.head;
     q(".sub").textContent = m.why;
+    q(".pill").hidden = !c.show_plan || !(c.plan_entity ? st[c.plan_entity] : customElements.get(String((c.plan_card || {}).type || "").replace(/^custom:/, "")));
 
     // sky
     const sun = st["sun.sun"], el = sun ? num(sun.attributes.elevation) : null;
@@ -639,7 +699,7 @@ class No11EnergyCard extends HTMLElement {
 // ---------- visual editor ----------
 
 const LABELS = {
-  title: "Title", solar_power: "Solar power", grid_power: "Grid power (+ importing)", battery_power: "Battery power (+ charging)",
+  title: "Title", show_plan: "Show the Predbat plan pill", plan_entity: "Predbat plan entity", solar_power: "Solar power", grid_power: "Grid power (+ importing)", battery_power: "Battery power (+ charging)",
   battery_level: "Battery charge level", load_power: "House power", weather: "Weather, for the sky (optional)",
   solar_today: "Solar today (optional)", load_today: "House today (optional)", grid_import_today: "Imported today (optional)", grid_export_today: "Exported today (optional)",
   battery_temp: "Battery temperature (optional)", cost_today: "Cost today, e.g. predbat.cost_today (optional)", export_value_today: "Export earned today (optional)", loads: "Things to list underneath (optional)",
@@ -652,7 +712,7 @@ const row = (name, selector) => ({ name, selector });
 const number = (min, max, step, unit) => ({ number: { min, max, step, mode: "box", unit_of_measurement: unit } });
 const sensor = { entity: { domain: "sensor" } };
 const SCHEMA = [
-  row("title", { text: {} }),
+  row("title", { text: {} }), row("show_plan", { boolean: {} }), row("plan_entity", { entity: {} }),
   row("solar_power", sensor), row("load_power", sensor), row("grid_power", sensor), row("battery_power", sensor), row("battery_level", sensor),
   row("weather", { entity: { domain: "weather" } }),
   { type: "expandable", name: "", flatten: true, title: "More readings", schema: [
