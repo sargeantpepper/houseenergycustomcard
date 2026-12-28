@@ -17,7 +17,7 @@ The screenshots use made-up readings.
 
 ## Features
 
-- Animated cables from the panels, grid and battery to the inverter, coloured by where the power comes from: yellow for solar, green for the battery, red for the grid. Export runs back out along the drive. The faster the dashes, the more power is flowing
+- Animated cables from the panels, grid and battery to the inverter, coloured by where the power comes from: yellow for solar, green for the battery, red for the grid. Export runs back out along the drive. Glowing pulses travel along each live cable, faster as more power flows
 - Headline in plain words, such as "Exporting 900 W", "Running on battery" or "Battery low at 12%"
 - The EP12's LEDs and gauge show the charge level, and the inverter's screen and LEDs show when it is working
 - Sky follows the sun, and the weather if you pick a weather entity. Windows light up after dark
@@ -49,7 +49,7 @@ Other hardware works too: pick your own sensors in the editor.
 ### Manual
 
 1. Copy `no11-energy-card.js` to `/config/www/`
-2. Add a dashboard resource: `/local/no11-energy-card.js?v=1.2.0`, type **JavaScript module**
+2. Add a dashboard resource: `/local/no11-energy-card.js?v=1.3.0`, type **JavaScript module**
 3. Hard-refresh the browser. Change `?v=` each time you update the file
 
 ## Set up

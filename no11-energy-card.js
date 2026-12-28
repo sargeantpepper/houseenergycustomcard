@@ -9,7 +9,7 @@
  * the battery's charge level, its capacity and battery power.
  */
 
-const CARD_VERSION = "1.2.0";
+const CARD_VERSION = "1.3.0";
 
 const DEFAULTS = {
   title: "Home energy",
@@ -375,10 +375,13 @@ const STYLE = `
   @keyframes n-pulse { 50% { opacity:.35; } }
   .cab,.lead2,.live,.dash { fill:none; stroke-linecap:round; stroke-linejoin:round; } .cab { stroke:#59646a; stroke-width:6; } .lead2 { stroke:#3e4247; stroke-width:4; }
   .night .cab { stroke:#3c454b; }
-  .live { stroke-width:6; opacity:0; transition:opacity .8s; } .live.go { opacity:1; } .dash { stroke:#fff; stroke-width:2.6; stroke-dasharray:8 20; display:none; }
+  .live { stroke-width:6; opacity:0; transition:opacity .8s; } .live.go { opacity:.75; }
   .c-solar { stroke:var(--n-sun); } .c-bat { stroke:var(--n-bat); } .c-grid { stroke:var(--n-grid); }
-  .dash.go { display:inline; animation:n-flow 1.6s linear infinite; } .dash.rev { animation-name:n-back; } .dash.mid { animation-duration:.9s; } .dash.fast { animation-duration:.5s; }
-  @keyframes n-flow { to { stroke-dashoffset:-28px; } } @keyframes n-back { to { stroke-dashoffset:28px; } }
+  /* travelling pulses: a bright pill every 60 units, quicker as the power goes up */
+  .dash { stroke-width:9; stroke-dasharray:6 54; display:none; filter:drop-shadow(0 0 3px rgba(255,255,255,.7)); }
+  .dash.c-solar { stroke:#fff1bf; } .dash.c-bat { stroke:#cffbe4; } .dash.c-grid { stroke:#ffd6db; }
+  .dash.go { display:inline; animation:n-flow 2.4s linear infinite; } .dash.rev { animation-name:n-back; } .dash.mid { animation-duration:1.5s; } .dash.fast { animation-duration:.9s; }
+  @keyframes n-flow { from { stroke-dashoffset:0; } to { stroke-dashoffset:-60px; } } @keyframes n-back { from { stroke-dashoffset:0; } to { stroke-dashoffset:60px; } }
   .still * { animation:none !important; }
 
   button { all:unset; box-sizing:border-box; cursor:pointer; -webkit-tap-highlight-color:transparent; }
