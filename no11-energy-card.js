@@ -9,7 +9,7 @@
  * the battery's charge level, its capacity and battery power.
  */
 
-const CARD_VERSION = "1.4.0";
+const CARD_VERSION = "1.4.1";
 
 const DEFAULTS = {
   title: "Home energy",
@@ -591,13 +591,11 @@ class No11EnergyCard extends HTMLElement {
     if (c.battery_level || c.battery_power) {
       const reserve = clamp(Number(c.min_soc), 0, 100), cap = Number(c.battery_capacity) * 1000;
       const spare = m.soc != null && cap > 0 ? Math.max(0, ((m.soc - reserve) / 100) * cap) : null;
-      const state = gone("battery_level") || gone("battery_power") ? "Not reporting"
-        : m.dir === "up" ? `Charging at ${fmtW(m.bat)} from ${m.chargeFrom === "grid" ? "the grid" : "solar"}`
-        : m.dir === "down" ? `Giving ${fmtW(-m.bat)} to the house` : m.bat != null ? "Holding steady" : "";
-      t.push(tile(c.battery_level || c.battery_power, "mdi:home-battery", "bat", "Battery", m.soc != null ? `${Math.round(m.soc)}%` : "–", state, [
-        m.stored != null ? `${fmtWh(m.stored)} of ${fmtWh(cap)} stored` : "",
-        spare != null ? `${fmtWh(spare)} above reserve` : "",
-        m.time ? `About ${m.time.v} ${m.time.l}` : "",
+      // the level, what it is doing and the time left are already in the headline and on the picture
+      t.push(tile(c.battery_level || c.battery_power, "mdi:home-battery", "bat", "Battery stored", gone("battery_level") ? "Not reporting" : m.stored != null ? fmtWh(m.stored) : "–",
+        "", [
+        cap > 0 ? `of ${fmtWh(cap)}` : "",
+        spare != null ? `${fmtWh(spare)} usable above the ${reserve}% reserve` : "",
         m.temp != null ? `${m.temp.toFixed(1)} °C` : ""]));
     }
     if (c.cost_today || c.grid_import_today || c.grid_export_today) {

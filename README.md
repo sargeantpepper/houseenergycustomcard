@@ -23,7 +23,7 @@ The screenshots use made-up readings.
 - Sky follows the sun, and the weather if you pick a weather entity. Windows light up after dark
 - Battery bar with low and reserve marks, and an estimate of the time until the reserve or until full
 - Live solar, house, battery and grid readings on the picture, with today's kWh
-- Two boxes underneath: the battery in detail (state, stored energy, energy above the reserve, time left, temperature), and today's cost from Predbat with the energy imported and exported
+- Two boxes underneath: the energy stored in the battery (with how much is usable above the reserve, and its temperature), and today's cost from Predbat with the energy imported and exported
 - Solar forecast for today, tomorrow and the day after from Solcast, on one shared scale with small kW labels, with the likely range and a "now" line on today
 - Tap any reading to open its sensor
 - Visual editor, phone layout, and no animation when off screen or when the device asks for reduced motion
@@ -50,7 +50,7 @@ Other hardware works too: pick your own sensors in the editor.
 ### Manual
 
 1. Copy `no11-energy-card.js` to `/config/www/`
-2. Add a dashboard resource: `/local/no11-energy-card.js?v=1.4.0`, type **JavaScript module**
+2. Add a dashboard resource: `/local/no11-energy-card.js?v=1.4.1`, type **JavaScript module**
 3. Hard-refresh the browser. Change `?v=` each time you update the file
 
 ## Set up
