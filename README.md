@@ -1,6 +1,6 @@
 # House Energy Card
 
-A Home Assistant dashboard card for a house with roof solar, a FoxESS hybrid inverter, an EP12 battery and a smart meter. An animated picture of the house shows power moving from the panels to the inverter on the garage door, and on to the house, the battery and the grid. Underneath are the battery level, today's figures and cost, and a three-day Solcast solar forecast.
+A Home Assistant dashboard card for a house with roof solar, a FoxESS hybrid inverter, an EP12 battery and a smart meter. An animated picture of the house shows power moving from the panels to the inverter on the garage door, and on to the house, the battery and the grid. Underneath are the battery level and state, today's cost, and a three-day Solcast solar forecast.
 
 ![The card on a sunny day](images/day.png)
 
@@ -22,8 +22,9 @@ The screenshots use made-up readings.
 - The EP12's LEDs and gauge show the charge level, and the inverter's screen and LEDs show when it is working
 - Sky follows the sun, and the weather if you pick a weather entity. Windows light up after dark
 - Battery bar with low and reserve marks, and an estimate of the time until the reserve or until full
-- Tiles for solar, house, grid and battery, with today's kWh and today's cost from Predbat
-- Solar forecast for today, tomorrow and the day after from Solcast, on one shared scale, with the likely range and a "now" line on today
+- Live solar, house, battery and grid readings on the picture, with today's kWh
+- Two boxes underneath: the battery in detail (state, stored energy, energy above the reserve, time left, temperature), and today's cost from Predbat with the energy imported and exported
+- Solar forecast for today, tomorrow and the day after from Solcast, on one shared scale with small kW labels, with the likely range and a "now" line on today
 - Tap any reading to open its sensor
 - Visual editor, phone layout, and no animation when off screen or when the device asks for reduced motion
 
@@ -49,7 +50,7 @@ Other hardware works too: pick your own sensors in the editor.
 ### Manual
 
 1. Copy `no11-energy-card.js` to `/config/www/`
-2. Add a dashboard resource: `/local/no11-energy-card.js?v=1.3.0`, type **JavaScript module**
+2. Add a dashboard resource: `/local/no11-energy-card.js?v=1.4.0`, type **JavaScript module**
 3. Hard-refresh the browser. Change `?v=` each time you update the file
 
 ## Set up
@@ -77,13 +78,12 @@ weather: weather.home
 | `battery_power` | `sensor.battery_net_power` | Battery power, positive while charging |
 | `battery_level` | `sensor.battery_soc` | Battery charge level, % |
 | `weather` | `weather.forecast_home_2` | Weather entity, for the sky |
-| `pv1_power`, `pv2_power` | | Power of each panel string, shown on the Solar tile |
-| `pv1_name`, `pv2_name` | `Array A`, `Array B` | Names for the strings |
-| `solar_today` | `sensor.solar_energy_today` | Solar energy today |
-| `load_today` | | House energy today |
+| `solar_today` | `sensor.solar_energy_today` | Solar energy today, shown on the picture |
+| `load_today` | | House energy today, shown on the picture |
 | `grid_import_today` | Glow import today | Energy imported today |
 | `grid_export_today` | | Energy exported today |
 | `cost_today` | `predbat.cost_today` | Today's cost in pence, net of export. A sensor in pounds also works |
+| `export_value_today` | | What export has earned today, pence or pounds |
 | `battery_temp` | | Battery temperature |
 | `loads` | `[]` | Extra sensors, switches or lights to list underneath |
 | `show_forecast` | `true` | Show the Solcast forecast |

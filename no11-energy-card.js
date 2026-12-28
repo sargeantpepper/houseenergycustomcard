@@ -9,7 +9,7 @@
  * the battery's charge level, its capacity and battery power.
  */
 
-const CARD_VERSION = "1.3.0";
+const CARD_VERSION = "1.4.0";
 
 const DEFAULTS = {
   title: "Home energy",
@@ -19,15 +19,12 @@ const DEFAULTS = {
   battery_level: "sensor.battery_soc",
   load_power: "sensor.load_power",
   weather: "weather.forecast_home_2",
-  pv1_power: "", // optional per-string readings (FoxESS PV1 / PV2)
-  pv2_power: "",
-  pv1_name: "Array A",
-  pv2_name: "Array B",
   solar_today: "sensor.solar_energy_today", // optional daily energy sensors
   load_today: "",
   grid_import_today: "sensor.glow_smart_meter_34865d13c250_smart_meter_electricity_import_today",
   grid_export_today: "",
   cost_today: "predbat.cost_today", // Predbat: today's electricity cost in pence, net of export
+  export_value_today: "", // optional: what export has earned today (pence or £)
   battery_temp: "",
   loads: [], // optional sensors, switches or lights to list underneath
   show_forecast: true, // Solcast chart for today and the next two days
@@ -90,12 +87,12 @@ const compute = (hass, cfg) => {
   m.load = val("load_power");
   m.soc = val("battery_level");
   m.temp = val("battery_temp");
-  m.pv1 = val("pv1_power");
-  m.pv2 = val("pv2_power");
   m.today = { solar: val("solar_today"), load: val("load_today"), imp: val("grid_import_today"), exp: val("grid_export_today") };
   // Predbat reports pence; a sensor in pounds is converted
   const cs = raw("cost_today"), cv = cs ? num(cs.state) : null;
   m.cost = cv == null ? null : /£|gbp|eur|€|\$/i.test(cs.attributes.unit_of_measurement || "") ? cv * 100 : cv;
+  const es = raw("export_value_today"), ev = es ? num(es.state) : null;
+  m.expValue = ev == null ? null : /£|gbp|eur|€|\$/i.test(es.attributes.unit_of_measurement || "") ? ev * 100 : ev;
   let bat = val("battery_power"), grid = val("grid_power");
   if (bat != null && cfg.battery_invert) bat = -bat;
   if (grid != null && cfg.grid_invert) grid = -grid;
@@ -394,8 +391,8 @@ const STYLE = `
   .meter i { position:absolute; inset:0 auto 0 0; border-radius:5px; background:var(--n-bat); transition:width 1s; } .meter.low i { background:var(--n-bad); }
   .meter u { position:absolute; top:-3px; bottom:-3px; width:2px; background:var(--n-fg); opacity:.7; }
   .marks { position:relative; height:16px; font-size:11px; color:var(--n-mut); } .marks span { position:absolute; transform:translateX(-50%); white-space:nowrap; }
-  .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:8px; margin-top:8px; }
-  .tile { padding:10px 12px; border-radius:12px; background:color-mix(in srgb, var(--n-fg) 6%, transparent); min-width:0; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:8px; margin-top:8px; }
+  .tile { display:flex; flex-direction:column; justify-content:flex-start; padding:10px 12px; border-radius:12px; background:color-mix(in srgb, var(--n-fg) 6%, transparent); min-width:0; }
   .tn { display:flex; align-items:center; gap:5px; font-size:12px; color:var(--n-mut); --mdc-icon-size:15px; } .tn ha-icon { color:var(--c); }
   .tv { font-size:20px; font-weight:700; line-height:27px; color:var(--n-fg); font-variant-numeric:tabular-nums; } .tc { font-size:13px; font-weight:600; line-height:18px; color:var(--n-fg); } .td { font-size:12px; line-height:16px; color:var(--n-mut); }
   .loads { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
@@ -407,7 +404,8 @@ const STYLE = `
   .day { display:block; padding:10px 10px 6px; border-radius:12px; background:color-mix(in srgb, var(--n-fg) 6%, transparent); min-width:0; }
   .dn { font-size:12px; color:var(--n-mut); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .dv { font-size:18px; font-weight:700; line-height:24px; color:var(--n-fg); font-variant-numeric:tabular-nums; }
   .dd { font-size:11px; line-height:14px; color:var(--n-mut); min-height:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .day svg { display:block; width:100%; height:64px; margin-top:6px; overflow:visible; }
+  .cw { position:relative; margin-top:16px; } .day svg { display:block; width:100%; height:64px; overflow:visible; }
+  .yl { position:absolute; left:0; transform:translateY(-110%); font-size:9px; line-height:10px; color:var(--n-mut); opacity:.85; font-variant-numeric:tabular-nums; pointer-events:none; }
   .area { fill:color-mix(in srgb, var(--n-sun) 30%, transparent); } .curve { fill:none; stroke:var(--n-sun); stroke-width:2; vector-effect:non-scaling-stroke; stroke-linejoin:round; }
   .band { fill:color-mix(in srgb, var(--n-sun) 14%, transparent); } .gridl { stroke:color-mix(in srgb, var(--n-fg) 12%, transparent); stroke-width:1; vector-effect:non-scaling-stroke; stroke-dasharray:3 3; }
   .past { fill:var(--ha-card-background, var(--card-background-color, #1c1c1c)); opacity:.55; } .nowl { stroke:var(--n-fg); stroke-width:1.5; vector-effect:non-scaling-stroke; opacity:.8; }
@@ -568,7 +566,7 @@ class No11EnergyCard extends HTMLElement {
     };
     const gone = (k) => !!c[k] && (!st[c[k]] || st[c[k]].state === "unavailable");
     label(".l-solar", c.solar_power, gone("solar_power") ? "Offline" : fmtW(m.solar), m.today.solar != null ? `${fmtWh(m.today.solar)} today` : "solar");
-    label(".l-home", c.load_power, gone("load_power") ? "Offline" : fmtW(m.load), "house");
+    label(".l-home", c.load_power, gone("load_power") ? "Offline" : fmtW(m.load), m.today.load != null ? `${fmtWh(m.today.load)} today` : "house");
     label(".l-bat", c.battery_level || c.battery_power, gone("battery_level") ? "Offline" : m.soc != null ? `${Math.round(m.soc)}%` : fmtW(m.bat),
       m.bat == null ? "battery" : m.dir ? `${m.dir === "up" ? "▲" : "▼"} ${fmtW(Math.abs(m.bat))}` : "holding");
     const exp = m.grid != null && m.grid <= -Number(c.flow_min);
@@ -586,19 +584,30 @@ class No11EnergyCard extends HTMLElement {
     us[1].hidden = !res || res === lo;
     this._html(".marks", `${res && res !== lo ? `<span style="left:${res}%">${lo - res < 9 ? "" : `Reserve ${res}%`}</span>` : ""}<span style="left:${lo}%">Low ${lo}%</span>`);
 
-    // tiles
-    const tile = (e, ic, col, n, v, d, hi = "") => `<button class="tile" data-e="${esc(e || "")}" style="--c:var(--n-${col})"><div class="tn"><ha-icon icon="${ic}"></ha-icon>${n}</div><div class="tv">${esc(v)}</div>${hi ? `<div class="tc">${esc(hi)}</div>` : ""}<div class="td">${esc(d.filter(Boolean).join(" · "))}</div></button>`;
+    // two tiles: the battery in detail, and today's cost
+    const tile = (e, ic, col, n, v, hi, lines) => `<button class="tile" data-e="${esc(e || "")}" style="--c:var(--n-${col})"><div class="tn"><ha-icon icon="${ic}"></ha-icon>${n}</div>
+      <div class="tv">${esc(v)}</div>${hi ? `<div class="tc">${esc(hi)}</div>` : ""}${lines.filter(Boolean).map((l) => `<div class="td">${esc(l)}</div>`).join("")}</button>`;
     const t = [];
-    if (c.solar_power) t.push(tile(c.solar_today || c.solar_power, "mdi:solar-power", "sun", "Solar", fmtW(m.solar), [
-      m.today.solar != null ? `${fmtWh(m.today.solar)} today` : "",
-      m.pv1 != null ? `${c.pv1_name} ${fmtW(m.pv1)}` : "", m.pv2 != null ? `${c.pv2_name} ${fmtW(m.pv2)}` : "",
-      m.solar > 0 && Number(c.solar_peak) > 0 ? `${Math.round((m.solar / c.solar_peak) * 100)}% of panels` : ""]));
-    if (c.load_power) t.push(tile(c.load_today || c.load_power, "mdi:home-lightning-bolt", "home", "House", fmtW(m.load), [m.today.load != null ? `${fmtWh(m.today.load)} today` : ""]));
-    if (c.grid_power) t.push(tile(c.grid_power, exp ? "mdi:transmission-tower-export" : "mdi:transmission-tower-import", exp ? "sun" : "grid", exp ? "Exporting" : "Grid",
-      fmtW(m.grid == null ? null : Math.abs(m.grid)), [m.today.imp != null ? `${fmtWh(m.today.imp)} in today` : "", m.today.exp != null ? `${fmtWh(m.today.exp)} out` : ""],
-      m.cost == null ? "" : m.cost <= -0.5 ? `${fmtP(-m.cost)} earned today` : `${fmtP(m.cost)} cost today`));
-    if (c.battery_level || c.battery_power) t.push(tile(c.battery_level || c.battery_power, "mdi:home-battery", "bat", "Battery", m.stored != null ? fmtWh(m.stored) : m.soc != null ? `${Math.round(m.soc)}%` : "–",
-      [m.soc != null && m.stored != null ? `${Math.round(m.soc)}%` : "", m.time ? `${m.time.v} ${m.time.l}` : m.bat != null && !m.dir ? "holding" : "", m.temp != null ? `${m.temp.toFixed(1)} °C` : ""]));
+    if (c.battery_level || c.battery_power) {
+      const reserve = clamp(Number(c.min_soc), 0, 100), cap = Number(c.battery_capacity) * 1000;
+      const spare = m.soc != null && cap > 0 ? Math.max(0, ((m.soc - reserve) / 100) * cap) : null;
+      const state = gone("battery_level") || gone("battery_power") ? "Not reporting"
+        : m.dir === "up" ? `Charging at ${fmtW(m.bat)} from ${m.chargeFrom === "grid" ? "the grid" : "solar"}`
+        : m.dir === "down" ? `Giving ${fmtW(-m.bat)} to the house` : m.bat != null ? "Holding steady" : "";
+      t.push(tile(c.battery_level || c.battery_power, "mdi:home-battery", "bat", "Battery", m.soc != null ? `${Math.round(m.soc)}%` : "–", state, [
+        m.stored != null ? `${fmtWh(m.stored)} of ${fmtWh(cap)} stored` : "",
+        spare != null ? `${fmtWh(spare)} above reserve` : "",
+        m.time ? `About ${m.time.v} ${m.time.l}` : "",
+        m.temp != null ? `${m.temp.toFixed(1)} °C` : ""]));
+    }
+    if (c.cost_today || c.grid_import_today || c.grid_export_today) {
+      const earned = m.cost != null && m.cost <= -0.5;
+      t.push(tile(c.cost_today || c.grid_import_today, "mdi:cash", earned ? "bat" : "grid", "Cost today", m.cost == null ? "–" : earned ? `${fmtP(-m.cost)} earned` : fmtP(m.cost),
+        m.expValue != null && m.expValue >= 0.5 ? `${fmtP(m.expValue)} from export` : "", [
+        m.today.imp != null ? `${fmtWh(m.today.imp)} imported` : "",
+        m.today.exp != null ? `${fmtWh(m.today.exp)} exported` : "",
+        m.cost != null && (m.expValue != null || m.today.exp != null || earned) ? "Net of export" : ""]));
+    }
     this._html(".tiles", t.join(""));
 
     this._html(".loads", list(c.loads).map((e) => {
@@ -613,12 +622,12 @@ class No11EnergyCard extends HTMLElement {
     const f = c.show_forecast ? forecast(this._hass, c) : null;
     q(".fc").hidden = !f;
     if (f) {
-      const hh = (h) => `${String(h).padStart(2, "0")}:00`, kw = (v) => `${v.toFixed(v < 10 ? 1 : 0)} kW`;
+      const hh = (h) => `${String(h).padStart(2, "0")}:00`, kw = (v) => `${+v.toFixed(v < 10 ? 2 : 0)} kW`;
       const best = f.days.filter(Boolean).reduce((b, d) => (d.peak.v > b.v ? { v: d.peak.v } : b), { v: 0 });
-      this._html(".fc", `<div class="fch"><ha-icon icon="mdi:weather-sunny"></ha-icon>Solar forecast<span class="peak">top line ${kw(f.top)}</span></div><div class="fcd">${f.days.map((d, i) => !d ? "" :
-        `<button class="day" data-e="${esc(d.id)}"><div class="dn" title="${d.peak.v > 0 ? `Peak ${kw(d.peak.v)} at ${new Date(d.peak.t).toTimeString().slice(0, 5)}` : ""}">${esc(d.name)}</div><div class="dv">${d.kwh != null ? `${d.kwh.toFixed(1)} kWh` : "–"}</div>
-        <div class="dd">${i === 0 && d.left != null ? (d.left >= 0.05 ? `${d.left.toFixed(1)} kWh to come` : "done for today") : d.peak.v > 0 ? `${kw(d.peak.v)} peak` : ""}</div>
-        ${fcChart(f, d, i === 0)}<div class="dx"><span>${hh(f.h0)}</span><span>${hh(f.h1)}</span></div></button>`).join("")}</div>`);
+      this._html(".fc", `<div class="fch"><ha-icon icon="mdi:weather-sunny"></ha-icon>Solar forecast</div><div class="fcd">${f.days.map((d, i) => !d ? "" :
+        `<button class="day" data-e="${esc(d.id)}"><div class="dn" title="${d.peak.v > 0 ? `Peak ${d.peak.v.toFixed(1)} kW at ${new Date(d.peak.t).toTimeString().slice(0, 5)}` : ""}">${esc(d.name)}</div><div class="dv">${d.kwh != null ? `${d.kwh.toFixed(1)} kWh` : "–"}</div>
+        <div class="dd">${i === 0 && d.left != null ? (d.left >= 0.05 ? `${d.left.toFixed(1)} kWh to come` : "done for today") : d.peak.v > 0 ? `${d.peak.v.toFixed(1)} kW peak` : ""}</div>
+        <div class="cw">${fcChart(f, d, i === 0)}<span class="yl" style="top:4%">${kw(f.top)}</span><span class="yl" style="top:52%">${kw(f.top / 2)}</span></div><div class="dx"><span>${hh(f.h0)}</span><span>${hh(f.h1)}</span></div></button>`).join("")}</div>`);
     }
     this._motion();
   }
@@ -635,9 +644,8 @@ class No11EnergyCard extends HTMLElement {
 const LABELS = {
   title: "Title", solar_power: "Solar power", grid_power: "Grid power (+ importing)", battery_power: "Battery power (+ charging)",
   battery_level: "Battery charge level", load_power: "House power", weather: "Weather, for the sky (optional)",
-  pv1_power: "Array A power (optional)", pv2_power: "Array B power (optional)", pv1_name: "Array A name", pv2_name: "Array B name",
   solar_today: "Solar today (optional)", load_today: "House today (optional)", grid_import_today: "Imported today (optional)", grid_export_today: "Exported today (optional)",
-  battery_temp: "Battery temperature (optional)", cost_today: "Cost today, e.g. predbat.cost_today (optional)", loads: "Things to list underneath (optional)",
+  battery_temp: "Battery temperature (optional)", cost_today: "Cost today, e.g. predbat.cost_today (optional)", export_value_today: "Export earned today (optional)", loads: "Things to list underneath (optional)",
   show_forecast: "Show the solar forecast", forecast_today: "Solcast forecast today", forecast_tomorrow: "Solcast forecast tomorrow", forecast_day3: "Solcast forecast day 3",
   low_soc: "Low battery level", min_soc: "Battery reserve (min SoC)", battery_capacity: "Battery capacity", solar_peak: "Panel size (0 = not shown)",
   flow_min: "Ignore flows below", battery_invert: "Swap battery charging and discharging", grid_invert: "Swap grid import and export",
@@ -651,8 +659,7 @@ const SCHEMA = [
   row("solar_power", sensor), row("load_power", sensor), row("grid_power", sensor), row("battery_power", sensor), row("battery_level", sensor),
   row("weather", { entity: { domain: "weather" } }),
   { type: "expandable", name: "", flatten: true, title: "More readings", schema: [
-    row("pv1_power", sensor), row("pv1_name", { text: {} }), row("pv2_power", sensor), row("pv2_name", { text: {} }),
-    row("solar_today", sensor), row("load_today", sensor), row("grid_import_today", sensor), row("grid_export_today", sensor), row("cost_today", { entity: {} }), row("battery_temp", sensor),
+    row("solar_today", sensor), row("load_today", sensor), row("grid_import_today", sensor), row("grid_export_today", sensor), row("cost_today", { entity: {} }), row("export_value_today", { entity: {} }), row("battery_temp", sensor),
     row("loads", { entity: { domain: ["sensor", "switch", "light"], multiple: true } }),
   ] },
   { type: "expandable", name: "", flatten: true, title: "Solar forecast (Solcast)", schema: [
