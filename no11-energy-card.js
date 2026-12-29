@@ -9,13 +9,15 @@
  * the battery's charge level, its capacity and battery power.
  */
 
-const CARD_VERSION = "1.5.0";
+const CARD_VERSION = "1.6.0";
 
 const DEFAULTS = {
   title: "Home energy",
   show_plan: true, // "Plan" pill in the heading that opens the Predbat plan in a pop-up
   plan_entity: "predbat.plan_html", // the pill shows only while this exists
-  plan_card: { type: "custom:predbat-plan-card" }, // card shown in the pop-up
+  plan_card: { type: "custom:predbat-plan-card" }, // card shown in the card's own pop-up
+  plan_navigation_path: "", // e.g. "#predbat" for a Bubble Card pop-up, or "/energy-dashboard/plan": the pill goes there instead
+  plan_tap_action: null, // or any HA action (navigate, url, perform-action, fire-dom-event for browser_mod…)
   solar_power: "sensor.foxess_modbus_pv_power",
   grid_power: "sensor.glow_smart_meter_34865d13c250_smart_meter_electricity_power",
   battery_power: "sensor.battery_net_power",
@@ -459,6 +461,32 @@ class No11EnergyCard extends HTMLElement {
     if (this._planCard) this._planCard.hass = hass;
   }
 
+  // The pill opens the user's own pop-up if one is set, otherwise the card's built-in one
+  _planTap() {
+    const c = this._config;
+    let a = c.plan_tap_action;
+    if (!a && c.plan_navigation_path) a = { action: "navigate", navigation_path: c.plan_navigation_path };
+    if (!a) return this._openPlan();
+    const kind = a.action;
+    if (kind === "navigate" && a.navigation_path) {
+      // the same as HA's own navigate: Bubble Card pop-ups listen for this with a #hash path
+      history.pushState(null, "", a.navigation_path);
+      window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+    } else if (kind === "url" && a.url_path) {
+      window.open(a.url_path, a.new_tab === false ? "_self" : "_blank");
+    } else if (kind === "more-info") {
+      const id = a.entity || c.plan_entity;
+      if (id) this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: id } }));
+    } else if ((kind === "perform-action" || kind === "call-service") && (a.perform_action || a.service)) {
+      const [dom, svc] = String(a.perform_action || a.service).split(".");
+      this._hass.callService(dom, svc, a.data || a.service_data || {}, a.target);
+    } else if (kind === "fire-dom-event") {
+      this.dispatchEvent(new CustomEvent("ll-custom", { bubbles: true, composed: true, detail: a }));
+    } else {
+      this._openPlan();
+    }
+  }
+
   // The Predbat plan in a pop-up over the dashboard. It lives on <body>, outside any
   // dashboard layout, so nothing can clip it. Without the plan card, HA's own dialog opens.
   async _openPlan() {
@@ -479,7 +507,9 @@ class No11EnergyCard extends HTMLElement {
       button:hover { background:color-mix(in srgb, var(--primary-text-color, #fff) 10%, transparent); } button:focus-visible { outline:2px solid var(--primary-color, #03a9f4); }
       .body { padding:4px 4px 6px; } .body > * { display:block; }
       @keyframes in { from { opacity:0; } }
-      @media (max-width:600px) { .bg { padding:0; } .panel { border-radius:0; min-height:100%; } }
+      .top { position:sticky; top:0; z-index:1; background:inherit; border-radius:inherit; }
+      @media (max-width:600px) { .bg { padding:0; } .panel { border-radius:0; min-height:100%; }
+        .top { padding-top:calc(12px + env(safe-area-inset-top, 0px) + var(--safe-area-inset-top, 0px)); } }
     </style><div class="bg"><div class="panel" role="dialog" aria-modal="true" aria-label="Predbat plan">
       <div class="top"><span>Predbat plan</span><button aria-label="Close"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z"/></svg></button></div><div class="body"></div></div></div>`;
     root.querySelector(".bg").addEventListener("click", (e) => { if (e.target === e.currentTarget) this._closePlan(); });
@@ -566,7 +596,7 @@ class No11EnergyCard extends HTMLElement {
     ].filter(Boolean).join(";");
     card.addEventListener("click", (ev) => {
       const b = ev.target.closest("button");
-      if (b && b.dataset.act === "plan") return this._openPlan();
+      if (b && b.dataset.act === "plan") return this._planTap();
       if (b && b.dataset.e) this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: b.dataset.e } }));
     });
   }
@@ -585,7 +615,7 @@ class No11EnergyCard extends HTMLElement {
     q(".title").textContent = c.title || "";
     q(".hl").textContent = m.head;
     q(".sub").textContent = m.why;
-    q(".pill").hidden = !c.show_plan || !(c.plan_entity ? st[c.plan_entity] : customElements.get(String((c.plan_card || {}).type || "").replace(/^custom:/, "")));
+    q(".pill").hidden = !c.show_plan || !(c.plan_navigation_path || c.plan_tap_action || (c.plan_entity ? st[c.plan_entity] : customElements.get(String((c.plan_card || {}).type || "").replace(/^custom:/, ""))));
 
     // sky
     const sun = st["sun.sun"], el = sun ? num(sun.attributes.elevation) : null;
@@ -699,7 +729,7 @@ class No11EnergyCard extends HTMLElement {
 // ---------- visual editor ----------
 
 const LABELS = {
-  title: "Title", show_plan: "Show the Predbat plan pill", plan_entity: "Predbat plan entity", solar_power: "Solar power", grid_power: "Grid power (+ importing)", battery_power: "Battery power (+ charging)",
+  title: "Title", show_plan: "Show the Predbat plan pill", plan_entity: "Predbat plan entity", plan_navigation_path: "Plan pill opens (e.g. #predbat; empty = built-in pop-up)", solar_power: "Solar power", grid_power: "Grid power (+ importing)", battery_power: "Battery power (+ charging)",
   battery_level: "Battery charge level", load_power: "House power", weather: "Weather, for the sky (optional)",
   solar_today: "Solar today (optional)", load_today: "House today (optional)", grid_import_today: "Imported today (optional)", grid_export_today: "Exported today (optional)",
   battery_temp: "Battery temperature (optional)", cost_today: "Cost today, e.g. predbat.cost_today (optional)", export_value_today: "Export earned today (optional)", loads: "Things to list underneath (optional)",
@@ -712,7 +742,7 @@ const row = (name, selector) => ({ name, selector });
 const number = (min, max, step, unit) => ({ number: { min, max, step, mode: "box", unit_of_measurement: unit } });
 const sensor = { entity: { domain: "sensor" } };
 const SCHEMA = [
-  row("title", { text: {} }), row("show_plan", { boolean: {} }), row("plan_entity", { entity: {} }),
+  row("title", { text: {} }), row("show_plan", { boolean: {} }), row("plan_navigation_path", { text: {} }), row("plan_entity", { entity: {} }),
   row("solar_power", sensor), row("load_power", sensor), row("grid_power", sensor), row("battery_power", sensor), row("battery_level", sensor),
   row("weather", { entity: { domain: "weather" } }),
   { type: "expandable", name: "", flatten: true, title: "More readings", schema: [

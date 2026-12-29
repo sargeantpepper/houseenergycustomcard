@@ -25,7 +25,7 @@ The screenshots use made-up readings.
 - Live solar, house, battery and grid readings on the picture, with today's kWh
 - Two boxes underneath: the energy stored in the battery (with how much is usable above the reserve, and its temperature), and today's cost from Predbat with the energy imported and exported
 - Solar forecast for today, tomorrow and the day after from Solcast, on one shared scale with small kW labels, with the likely range and a "now" line on today
-- A **Plan** pill in the heading opens the Predbat plan in a pop-up, using [Predbat Plan Card](https://github.com/sargeantpepper/predbatcustomcard) if it is installed, otherwise Home Assistant's own pop-up for `predbat.plan_html`
+- A **Plan** pill in the heading opens the Predbat plan: your own pop-up (set `plan_navigation_path`, such as `#predbat` for a Bubble Card pop-up), or a built-in one using [Predbat Plan Card](https://github.com/sargeantpepper/predbatcustomcard) if it is installed, otherwise Home Assistant's own pop-up for `predbat.plan_html`
 - Tap any reading to open its sensor
 - Visual editor, phone layout, and no animation when off screen or when the device asks for reduced motion
 
@@ -51,7 +51,7 @@ Other hardware works too: pick your own sensors in the editor.
 ### Manual
 
 1. Copy `no11-energy-card.js` to `/config/www/`
-2. Add a dashboard resource: `/local/no11-energy-card.js?v=1.5.0`, type **JavaScript module**
+2. Add a dashboard resource: `/local/no11-energy-card.js?v=1.6.0`, type **JavaScript module**
 3. Hard-refresh the browser. Change `?v=` each time you update the file
 
 ## Set up
@@ -75,7 +75,9 @@ weather: weather.home
 | `title` | `Home energy` | Small title at the top |
 | `show_plan` | `true` | Show the Plan pill |
 | `plan_entity` | `predbat.plan_html` | The pill shows only while this entity exists |
-| `plan_card` | `type: custom:predbat-plan-card` | Card shown in the pop-up, with any of its own options (YAML only) |
+| `plan_navigation_path` | | Where the pill goes instead of the built-in pop-up, such as `#predbat` (Bubble Card) or `/energy/plan` |
+| `plan_tap_action` | | Any Home Assistant action for the pill, such as `fire-dom-event` for browser_mod (YAML only) |
+| `plan_card` | `type: custom:predbat-plan-card` | Card shown in the built-in pop-up, with any of its own options (YAML only) |
 | `solar_power` | `sensor.foxess_modbus_pv_power` | Solar power, W or kW |
 | `load_power` | `sensor.load_power` | House power |
 | `grid_power` | Glow meter power | Grid power, positive while importing |
