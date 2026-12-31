@@ -20,7 +20,7 @@ The screenshots use made-up readings.
 - Animated cables from the panels, grid and battery to the inverter, coloured by where the power comes from: yellow for solar, green for the battery, red for the grid. Export runs back out along the drive. Glowing pulses travel along each live cable, faster as more power flows
 - Headline in plain words, such as "Exporting 900 W", "Running on battery" or "Battery low at 12%"
 - The EP12's LEDs and gauge show the charge level, and the inverter's screen and LEDs show when it is working
-- Sky follows the sun, and the weather if you pick a weather entity. Windows light up after dark
+- Sky follows the sun, and the weather if you pick a weather entity. The front windows follow your real lights (brighter for higher brightness), or light up after dark if no lights are linked
 - Battery bar with low and reserve marks, and an estimate of the time until the reserve or until full
 - Live solar, house, battery and grid readings on the picture, with today's kWh
 - Two boxes underneath: the energy stored in the battery (with how much is usable above the reserve, and its temperature), and today's cost from Predbat with the energy imported and exported
@@ -51,7 +51,7 @@ Other hardware works too: pick your own sensors in the editor.
 ### Manual
 
 1. Copy `no11-energy-card.js` to `/config/www/`
-2. Add a dashboard resource: `/local/no11-energy-card.js?v=1.6.0`, type **JavaScript module**
+2. Add a dashboard resource: `/local/no11-energy-card.js?v=1.7.0`, type **JavaScript module**
 3. Hard-refresh the browser. Change `?v=` each time you update the file
 
 ## Set up
@@ -92,6 +92,7 @@ weather: weather.home
 | `export_value_today` | | What export has earned today, pence or pounds |
 | `battery_temp` | | Battery temperature |
 | `loads` | `[]` | Extra sensors, switches or lights to list underneath |
+| `light_upstairs_left`, `light_upstairs_right`, `light_bay`, `light_entrance` | | Lights (or switches) behind each front window. The window glows while any is on. Empty = it lights up after dark |
 | `show_forecast` | `true` | Show the Solcast forecast |
 | `forecast_today` | `sensor.solcast_pv_forecast_forecast_today` | Solcast sensor for today |
 | `forecast_tomorrow` | `sensor.solcast_pv_forecast_forecast_tomorrow` | Solcast sensor for tomorrow |

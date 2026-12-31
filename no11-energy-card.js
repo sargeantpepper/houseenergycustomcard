@@ -9,7 +9,7 @@
  * the battery's charge level, its capacity and battery power.
  */
 
-const CARD_VERSION = "1.6.0";
+const CARD_VERSION = "1.7.0";
 
 const DEFAULTS = {
   title: "Home energy",
@@ -32,6 +32,11 @@ const DEFAULTS = {
   export_value_today: "", // optional: what export has earned today (pence or £)
   battery_temp: "",
   loads: [], // optional sensors, switches or lights to list underneath
+  // Lights behind each front window: the window glows while any of them is on. Empty = it glows after dark.
+  light_upstairs_left: [],
+  light_upstairs_right: [],
+  light_bay: [],
+  light_entrance: [],
   show_forecast: true, // Solcast chart for today and the next two days
   forecast_today: "sensor.solcast_pv_forecast_forecast_today",
   forecast_tomorrow: "sensor.solcast_pv_forecast_forecast_tomorrow",
@@ -214,15 +219,15 @@ const P = {
 
 // [x, y, w, h, vertical bars, horizontal bars, lit at night]
 const WINDOWS = [
-  { f: [150, 316, 220, 96], sill: [148, 408, 224, 5], p: [[155, 322, 50, 22, [180], [], 1], [155, 350, 50, 56, [180], [378], 1], [213, 322, 95, 84, [232, 251, 270, 289], [343, 364, 385], 1], [316, 322, 50, 22, [341], [], 1], [316, 350, 50, 56, [341], [378], 1]] },
-  { f: [565, 324, 114, 92], sill: [563, 413, 118, 5], p: [[570, 329, 48, 18, [594], []], [570, 354, 48, 56, [594], [382]], [626, 329, 48, 81, [650], [356, 383]]] },
-  { f: [-208, 330, 122, 88], sill: [-210, 418, 126, 4], p: [[-203, 336, 54, 76, [-176], [361.3, 386.7], 1], [-143, 336, 52, 76, [-117], [361.3, 386.7], 1]] },
-  { f: [858, 330, 126, 88], sill: [856, 418, 130, 4], p: [[863, 336, 56, 76, [891], [361.3, 386.7]], [925, 336, 54, 76, [952], [361.3, 386.7]]] },
-  { f: [-212, 560, 80, 120], sill: [-214, 680, 84, 4], p: [[-207, 565, 70, 110, [-183.7, -160.3], [592.5, 620, 647.5]]] },
-  { f: [850, 560, 104, 124], sill: [848, 684, 108, 4], p: [[855, 565, 94, 114, [878.5, 902, 925.5], [593.5, 622, 650.5], 1]] },
-  { f: [66, 510, 286, 202], p: [[72, 514, 64, 52, [104], [540], 1], [144, 514, 134, 52, [163.1, 182.3, 201.4, 220.6, 239.7, 258.9], [540], 1], [286, 514, 60, 52, [316], [540], 1],
+  { id: "upstairs_left", f: [150, 316, 220, 96], sill: [148, 408, 224, 5], p: [[155, 322, 50, 22, [180], [], 1], [155, 350, 50, 56, [180], [378], 1], [213, 322, 95, 84, [232, 251, 270, 289], [343, 364, 385], 1], [316, 322, 50, 22, [341], [], 1], [316, 350, 50, 56, [341], [378], 1]] },
+  { id: "upstairs_right", f: [565, 324, 114, 92], sill: [563, 413, 118, 5], p: [[570, 329, 48, 18, [594], []], [570, 354, 48, 56, [594], [382]], [626, 329, 48, 81, [650], [356, 383]]] },
+  { id: "nb_up_left", f: [-208, 330, 122, 88], sill: [-210, 418, 126, 4], p: [[-203, 336, 54, 76, [-176], [361.3, 386.7], 1], [-143, 336, 52, 76, [-117], [361.3, 386.7], 1]] },
+  { id: "nb_up_right", f: [858, 330, 126, 88], sill: [856, 418, 130, 4], p: [[863, 336, 56, 76, [891], [361.3, 386.7]], [925, 336, 54, 76, [952], [361.3, 386.7]]] },
+  { id: "nb_down_left", f: [-212, 560, 80, 120], sill: [-214, 680, 84, 4], p: [[-207, 565, 70, 110, [-183.7, -160.3], [592.5, 620, 647.5]]] },
+  { id: "nb_down_right", f: [850, 560, 104, 124], sill: [848, 684, 108, 4], p: [[855, 565, 94, 114, [878.5, 902, 925.5], [593.5, 622, 650.5], 1]] },
+  { id: "bay", f: [66, 510, 286, 202], p: [[72, 514, 64, 52, [104], [540], 1], [144, 514, 134, 52, [163.1, 182.3, 201.4, 220.6, 239.7, 258.9], [540], 1], [286, 514, 60, 52, [316], [540], 1],
     [72, 574, 64, 134, [104], [607.5, 641, 674.5], 1], [144, 574, 134, 134, [170.8, 197.6, 224.4, 251.2], [607.5, 641, 674.5], 1], [286, 574, 60, 134, [], [607.5, 641, 674.5], 1]] },
-  { f: [390, 550, 114, 172], sill: [390, 720, 118, 5], p: [[396, 555, 102, 30, [430, 464], [], 1], [396, 592, 102, 124, [421.5, 447, 472.5], [616.8, 641.6, 666.4, 691.2], 1]] },
+  { id: "entrance", f: [390, 550, 114, 172], sill: [390, 720, 118, 5], p: [[396, 555, 102, 30, [430, 464], [], 1], [396, 592, 102, 124, [421.5, 447, 472.5], [616.8, 641.6, 666.4, 691.2], 1]] },
 ];
 
 const bars = (x, y, w, h, vx, hy, cls) => `<path class="${cls}" d="${vx.map((v) => `M${v},${y}V${y + h}`).join("")}${hy.map((v) => `M${x},${v}H${x + w}`).join("")}"/>`;
@@ -233,8 +238,11 @@ const windows = () => WINDOWS.map((o) => {
   if (o.sill) s += `<rect class="sill" x="${o.sill[0]}" y="${o.sill[1]}" width="${o.sill[2]}" height="${o.sill[3]}"/>`;
   return s;
 }).join("");
-const glows = () => WINDOWS.flatMap((o) => o.p.filter((p) => p[6])).map(([x, y, w, h, vx, hy]) =>
-  `<rect class="lw" x="${x}" y="${y}" width="${w}" height="${h}"/>${bars(x, y, w, h, vx, hy, "lwb")}`).join("");
+// One group per window. Panes marked "auto" glow after dark; a window linked to lights glows (all panes) while they are on.
+const POOLS = { bay: [210, 800, 260, 40], entrance: [447, 800, 110, 26] };
+const glows = () => WINDOWS.map((o) => `<g class="wg" data-w="${o.id}">${o.p.map(([x, y, w, h, vx, hy, auto]) =>
+  `<g class="${auto ? "auto" : "man"}"><rect class="lw" x="${x}" y="${y}" width="${w}" height="${h}"/>${bars(x, y, w, h, vx, hy, "lwb")}</g>`).join("")}${POOLS[o.id] ?
+  `<ellipse class="pool auto" cx="${POOLS[o.id][0]}" cy="${POOLS[o.id][1]}" rx="${POOLS[o.id][2]}" ry="${POOLS[o.id][3]}" fill="url(#n11-pool)"/>` : ""}</g>`).join("");
 
 const trees = () => {
   let d = "M-240,250", x = -250, i = 0;
@@ -318,7 +326,7 @@ const scene = (view) => {
     <rect class="band" x="625.5" y="720" width="61" height="8" rx="1.5"/><rect class="well" x="633" y="736" width="46" height="28" rx="2"/><path class="feet" d="M625,776h9M678,776h9"/></g>
 
   <path class="dark" d="M-240,244H385V140H445V244H1040V904H-240Z"/>
-  <g class="lights">${glows()}<ellipse class="pool" cx="210" cy="800" rx="260" ry="40" fill="url(#n11-pool)"/><ellipse class="pool" cx="447" cy="800" rx="110" ry="26" fill="url(#n11-pool)"/></g>
+  <g class="lights">${glows()}</g>
 
   <g class="invl"><rect class="scr" x="642" y="637" width="28" height="12" rx="1.5"/><path class="sine" d="M645,643q2.7,-7 5.5,0t5.5,0t5.5,0t5.5,0"/>
     <circle class="led" cx="647" cy="656" r="2.2"/><circle class="led" cx="656" cy="656" r="2.2"/><circle class="led amb" cx="665" cy="656" r="2.2"/></g>
@@ -370,7 +378,10 @@ const STYLE = `
   .case { fill:#e9ebec; stroke:#a9b0b4; stroke-width:1.2; } .dsh { fill:#000; opacity:.35; } .face { fill:#2f343a; } .plate2 { fill:#5b6066; } .gland { stroke:#1f2124; stroke-width:4; }
   .band { fill:#3c4046; } .well { fill:#1b2529; } .feet { stroke:#4b4f55; stroke-width:3; }
   .dark { fill:#0a1030; opacity:0; transition:opacity 2s; pointer-events:none; } .dusk .dark { opacity:.25; } .night .dark { opacity:.6; } .grey .dark { opacity:.12; } .grey.night .dark { opacity:.64; }
-  .lights { opacity:0; transition:opacity 2s; } .dusk .lights { opacity:.75; } .night .lights { opacity:1; }
+  .wg .auto,.wg .man { opacity:0; transition:opacity 1.2s; }
+  .dusk .wg:not(.linked) .auto { opacity:.75; } .night .wg:not(.linked) .auto { opacity:1; }
+  .wg.linked.on .auto,.wg.linked.on .man { opacity:var(--lv,1); } .stage:not(.night):not(.dusk) .wg.linked.on > * { opacity:calc(var(--lv,1) * .45); }
+  .stage:not(.night):not(.dusk) .wg.linked.on .pool { opacity:0; }
   .lw { fill:#f7c77d; } .lwb { stroke:#7c5c3c; stroke-width:2; } .pool { opacity:.9; }
   .scr { fill:#15242c; } .sine { fill:none; stroke:#7fd6ff; stroke-width:1.6; opacity:0; } .on .sine { opacity:1; }
   .led { fill:#6f787c; } .on .led { fill:#4be08f; } .led.amb { fill:#6f787c; } .lost .led { fill:var(--n-bad); }
@@ -637,6 +648,15 @@ class No11EnergyCard extends HTMLElement {
     stage.style.setProperty("--soc", (soc / 100).toFixed(3));
     const lit = Math.ceil(soc / 20);
     stage.querySelectorAll(".seg").forEach((s, i) => { s.classList.toggle("lit", i < lit); s.classList.toggle("top", i === lit - 1); });
+    // windows follow their lights; brightness sets how strongly they glow
+    stage.querySelectorAll(".wg").forEach((g) => {
+      const ids = list(c[`light_${g.dataset.w}`]);
+      g.classList.toggle("linked", ids.length > 0);
+      const on = ids.map((e) => st[e]).filter((x) => x && x.state === "on");
+      g.classList.toggle("on", on.length > 0);
+      const b = Math.max(0, ...on.map((x) => (x.attributes.brightness != null ? x.attributes.brightness / 255 : 1)));
+      g.style.setProperty("--lv", (0.4 + 0.6 * b).toFixed(2));
+    });
     q(".tick").setAttribute("d", `M633,${(764 - 28 * clamp(Number(c.low_soc), 0, 100) / 100).toFixed(1)}h46`);
 
     for (const [k, f] of Object.entries(m.flow)) {
@@ -733,6 +753,7 @@ const LABELS = {
   battery_level: "Battery charge level", load_power: "House power", weather: "Weather, for the sky (optional)",
   solar_today: "Solar today (optional)", load_today: "House today (optional)", grid_import_today: "Imported today (optional)", grid_export_today: "Exported today (optional)",
   battery_temp: "Battery temperature (optional)", cost_today: "Cost today, e.g. predbat.cost_today (optional)", export_value_today: "Export earned today (optional)", loads: "Things to list underneath (optional)",
+  light_upstairs_left: "Lights: upstairs, left window", light_upstairs_right: "Lights: upstairs, right window", light_bay: "Lights: bay window", light_entrance: "Lights: entrance",
   show_forecast: "Show the solar forecast", forecast_today: "Solcast forecast today", forecast_tomorrow: "Solcast forecast tomorrow", forecast_day3: "Solcast forecast day 3",
   low_soc: "Low battery level", min_soc: "Battery reserve (min SoC)", battery_capacity: "Battery capacity", solar_peak: "Panel size (0 = not shown)",
   flow_min: "Ignore flows below", battery_invert: "Swap battery charging and discharging", grid_invert: "Swap grid import and export",
@@ -748,6 +769,9 @@ const SCHEMA = [
   { type: "expandable", name: "", flatten: true, title: "More readings", schema: [
     row("solar_today", sensor), row("load_today", sensor), row("grid_import_today", sensor), row("grid_export_today", sensor), row("cost_today", { entity: {} }), row("export_value_today", { entity: {} }), row("battery_temp", sensor),
     row("loads", { entity: { domain: ["sensor", "switch", "light"], multiple: true } }),
+  ] },
+  { type: "expandable", name: "", flatten: true, title: "Window lights", schema: [
+    ...["light_upstairs_left", "light_upstairs_right", "light_bay", "light_entrance"].map((k) => row(k, { entity: { domain: ["light", "switch", "input_boolean"], multiple: true } })),
   ] },
   { type: "expandable", name: "", flatten: true, title: "Solar forecast (Solcast)", schema: [
     row("show_forecast", { boolean: {} }), row("forecast_today", sensor), row("forecast_tomorrow", sensor), row("forecast_day3", sensor),
