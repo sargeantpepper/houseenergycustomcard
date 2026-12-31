@@ -9,7 +9,7 @@
  * the battery's charge level, its capacity and battery power.
  */
 
-const CARD_VERSION = "1.7.0";
+const CARD_VERSION = "1.8.0";
 
 const DEFAULTS = {
   title: "Home energy",
@@ -37,6 +37,7 @@ const DEFAULTS = {
   light_upstairs_right: [],
   light_bay: [],
   light_entrance: [],
+  downlights: [], // light(s) for the ten downlights under the canopy
   show_forecast: true, // Solcast chart for today and the next two days
   forecast_today: "sensor.solcast_pv_forecast_forecast_today",
   forecast_tomorrow: "sensor.solcast_pv_forecast_forecast_tomorrow",
@@ -238,6 +239,12 @@ const windows = () => WINDOWS.map((o) => {
   if (o.sill) s += `<rect class="sill" x="${o.sill[0]}" y="${o.sill[1]}" width="${o.sill[2]}" height="${o.sill[3]}"/>`;
   return s;
 }).join("");
+// Ten downlights under the white canopy edge, across the front of No. 11 (x -25 to 825)
+const DL_X = Array.from({ length: 10 }, (_, i) => +(15 + i * 85.5).toFixed(1));
+const downlightFittings = () => DL_X.map((x) => `<ellipse class="dlf" cx="${x}" cy="510.8" rx="5.5" ry="1.8"/>`).join("");
+const downlightGlow = () => `<g class="dl">${DL_X.map((x) =>
+  `<path class="cone" d="M${x - 3},511L${x + 3},511L${x + 30},600L${x - 30},600Z" fill="url(#n11-cone)"/><ellipse class="dlc" cx="${x}" cy="511" rx="4.5" ry="1.6"/><ellipse class="dlh" cx="${x}" cy="513" rx="11" ry="4"/>`).join("")}</g>`;
+
 // One group per window. Panes marked "auto" glow after dark; a window linked to lights glows (all panes) while they are on.
 const POOLS = { bay: [210, 800, 260, 40], entrance: [447, 800, 110, 26] };
 const glows = () => WINDOWS.map((o) => `<g class="wg" data-w="${o.id}">${o.p.map(([x, y, w, h, vx, hy, auto]) =>
@@ -281,6 +288,7 @@ const scene = (view) => {
     <linearGradient id="n11-sky" x1="0" y1="0" x2="0" y2="1"><stop class="s1" offset=".1"/><stop class="s2" offset=".3"/></linearGradient>
     <linearGradient id="n11-gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b7cadf"/><stop offset=".55" stop-color="#5f7189"/><stop offset="1" stop-color="#36404f"/></linearGradient>
     <linearGradient id="n11-shd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".32"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+    <linearGradient id="n11-cone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe2a8" stop-opacity=".55"/><stop offset="1" stop-color="#ffe2a8" stop-opacity="0"/></linearGradient>
     <radialGradient id="n11-pool"><stop offset="0" stop-color="#ffc56b" stop-opacity=".45"/><stop offset="1" stop-color="#ffc56b" stop-opacity="0"/></radialGradient>
     <pattern id="n11-brick" width="20" height="14" patternUnits="userSpaceOnUse"><rect width="20" height="14" class="brk"/><path class="mort" d="M0,.5H20M0,7.5H20M.5,0V7M10.5,7V14"/></pattern>
     <pattern id="n11-pave" width="40" height="16" patternUnits="userSpaceOnUse"><rect width="40" height="16" class="pave"/><path class="pavel" d="M0,.5H40M0,8.5H40M.5,0V8M20.5,0V8M10.5,8V16M30.5,8V16"/></pattern>
@@ -303,7 +311,7 @@ const scene = (view) => {
   <rect class="render2" x="-240" y="317" width="215" height="160"/><rect class="board" x="-25" y="317" width="63" height="162"/><path class="boardl" d="${rows(-25, 38, 317, 479, 9)}"/>
   <rect class="render" x="38" y="317" width="708" height="162"/><rect x="746" y="317" width="294" height="162" fill="url(#n11-brick)"/>
   <rect class="eave" x="-240" y="317" width="1280" height="26" fill="url(#n11-shd)"/>
-  <rect class="canopy1" x="-240" y="477" width="1280" height="9"/><rect class="canopy2" x="-240" y="486" width="1280" height="16"/><rect class="fascia" x="-240" y="502" width="1280" height="8"/>
+  <rect class="canopy1" x="-240" y="477" width="1280" height="9"/><rect class="canopy2" x="-240" y="486" width="1280" height="16"/><rect class="fascia" x="-240" y="502" width="1280" height="8"/>${downlightFittings()}
   <rect class="render2" x="-240" y="510" width="215" height="280"/><rect x="-25" y="510" width="93" height="280" fill="url(#n11-brick)"/>
   <rect class="render" x="68" y="510" width="465" height="280"/><rect x="778" y="510" width="262" height="280" fill="url(#n11-brick)"/>
   <rect class="board" x="66" y="712" width="286" height="74"/><path class="boardl" d="${rows(66, 352, 712, 786, 9)}"/><rect class="board" x="568" y="418" width="111" height="59"/><path class="boardl" d="${rows(568, 679, 418, 477, 9)}"/>
@@ -326,7 +334,7 @@ const scene = (view) => {
     <rect class="band" x="625.5" y="720" width="61" height="8" rx="1.5"/><rect class="well" x="633" y="736" width="46" height="28" rx="2"/><path class="feet" d="M625,776h9M678,776h9"/></g>
 
   <path class="dark" d="M-240,244H385V140H445V244H1040V904H-240Z"/>
-  <g class="lights">${glows()}</g>
+  <g class="lights">${glows()}${downlightGlow()}</g>
 
   <g class="invl"><rect class="scr" x="642" y="637" width="28" height="12" rx="1.5"/><path class="sine" d="M645,643q2.7,-7 5.5,0t5.5,0t5.5,0t5.5,0"/>
     <circle class="led" cx="647" cy="656" r="2.2"/><circle class="led" cx="656" cy="656" r="2.2"/><circle class="led amb" cx="665" cy="656" r="2.2"/></g>
@@ -382,6 +390,9 @@ const STYLE = `
   .dusk .wg:not(.linked) .auto { opacity:.75; } .night .wg:not(.linked) .auto { opacity:1; }
   .wg.linked.on .auto,.wg.linked.on .man { opacity:var(--lv,1); } .stage:not(.night):not(.dusk) .wg.linked.on > * { opacity:calc(var(--lv,1) * .45); }
   .stage:not(.night):not(.dusk) .wg.linked.on .pool { opacity:0; }
+  .dlf { fill:#c9cdd1; stroke:#8e959b; stroke-width:.6; }
+  .dl { opacity:0; transition:opacity 1s; } .dl.on { opacity:var(--dlv,1); } .dlc { fill:#fff6dc; } .dlh { fill:#ffe2a8; opacity:.45; }
+  .stage:not(.night):not(.dusk) .dl .cone,.stage:not(.night):not(.dusk) .dl .dlh { display:none; } .dusk .dl .cone { opacity:.7; }
   .lw { fill:#f7c77d; } .lwb { stroke:#7c5c3c; stroke-width:2; } .pool { opacity:.9; }
   .scr { fill:#15242c; } .sine { fill:none; stroke:#7fd6ff; stroke-width:1.6; opacity:0; } .on .sine { opacity:1; }
   .led { fill:#6f787c; } .on .led { fill:#4be08f; } .led.amb { fill:#6f787c; } .lost .led { fill:var(--n-bad); }
@@ -657,6 +668,9 @@ class No11EnergyCard extends HTMLElement {
       const b = Math.max(0, ...on.map((x) => (x.attributes.brightness != null ? x.attributes.brightness / 255 : 1)));
       g.style.setProperty("--lv", (0.4 + 0.6 * b).toFixed(2));
     });
+    const dls = list(c.downlights).map((e) => st[e]).filter((x) => x && x.state === "on"), dl = q(".dl");
+    dl.classList.toggle("on", dls.length > 0);
+    dl.style.setProperty("--dlv", (0.4 + 0.6 * Math.max(0, ...dls.map((x) => (x.attributes.brightness != null ? x.attributes.brightness / 255 : 1)))).toFixed(2));
     q(".tick").setAttribute("d", `M633,${(764 - 28 * clamp(Number(c.low_soc), 0, 100) / 100).toFixed(1)}h46`);
 
     for (const [k, f] of Object.entries(m.flow)) {
@@ -753,7 +767,7 @@ const LABELS = {
   battery_level: "Battery charge level", load_power: "House power", weather: "Weather, for the sky (optional)",
   solar_today: "Solar today (optional)", load_today: "House today (optional)", grid_import_today: "Imported today (optional)", grid_export_today: "Exported today (optional)",
   battery_temp: "Battery temperature (optional)", cost_today: "Cost today, e.g. predbat.cost_today (optional)", export_value_today: "Export earned today (optional)", loads: "Things to list underneath (optional)",
-  light_upstairs_left: "Lights: upstairs, left window", light_upstairs_right: "Lights: upstairs, right window", light_bay: "Lights: bay window", light_entrance: "Lights: entrance",
+  light_upstairs_left: "Lights: upstairs, left window", light_upstairs_right: "Lights: upstairs, right window", light_bay: "Lights: bay window", light_entrance: "Lights: entrance", downlights: "Downlights under the canopy",
   show_forecast: "Show the solar forecast", forecast_today: "Solcast forecast today", forecast_tomorrow: "Solcast forecast tomorrow", forecast_day3: "Solcast forecast day 3",
   low_soc: "Low battery level", min_soc: "Battery reserve (min SoC)", battery_capacity: "Battery capacity", solar_peak: "Panel size (0 = not shown)",
   flow_min: "Ignore flows below", battery_invert: "Swap battery charging and discharging", grid_invert: "Swap grid import and export",
@@ -771,7 +785,7 @@ const SCHEMA = [
     row("loads", { entity: { domain: ["sensor", "switch", "light"], multiple: true } }),
   ] },
   { type: "expandable", name: "", flatten: true, title: "Window lights", schema: [
-    ...["light_upstairs_left", "light_upstairs_right", "light_bay", "light_entrance"].map((k) => row(k, { entity: { domain: ["light", "switch", "input_boolean"], multiple: true } })),
+    ...["light_upstairs_left", "light_upstairs_right", "light_bay", "light_entrance", "downlights"].map((k) => row(k, { entity: { domain: ["light", "switch", "input_boolean"], multiple: true } })),
   ] },
   { type: "expandable", name: "", flatten: true, title: "Solar forecast (Solcast)", schema: [
     row("show_forecast", { boolean: {} }), row("forecast_today", sensor), row("forecast_tomorrow", sensor), row("forecast_day3", sensor),
